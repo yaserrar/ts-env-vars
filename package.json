@@ -1,30 +1,72 @@
 {
   "name": "ts-env-vars",
-  "version": "1.0.0",
-  "description": "Package that makes dealing with environment variables type safe",
-  "main": "index.ts",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "version": "2.0.0",
+  "description": "Type-safe environment variables, validated at startup with Zod (or any Standard Schema library), with separate server and client variables for Next.js.",
+  "keywords": [
+    "env",
+    "environment-variables",
+    "typescript",
+    "typesafe",
+    "zod",
+    "valibot",
+    "standard-schema",
+    "nextjs",
+    "validation"
+  ],
+  "homepage": "https://github.com/yaserrar/ts-env-vars#readme",
+  "bugs": {
+    "url": "https://github.com/yaserrar/ts-env-vars/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/yaserrar/ts-env-vars.git"
   },
-  "keywords": [
-    "typescript",
-    "typesafe",
-    "env",
-    "vars"
-  ],
-  "author": "yaserrar",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/yaserrar/ts-env-vars/issues"
+  "license": "MIT",
+  "author": "Youssef Aserrar",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
-  "homepage": "https://github.com/yaserrar/ts-env-vars#readme",
-  "dependencies": {
-    "@types/node": "^20.12.7",
-    "typescript": "^5.4.5",
-    "zod": "^3.22.4"
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm test -- --run && npm run build"
+  },
+  "peerDependencies": {
+    "zod": "^3.24.0 || ^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "tsdown": "^0.23.7",
+    "typescript": "^5.9.3",
+    "valibot": "^1.5.0",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7",
+    "zod3": "npm:zod@^3.25.76"
   }
 }
