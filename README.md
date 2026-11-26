@@ -1,57 +1,122 @@
 # ts-env-vars
 
-## Description
+Type-safe environment variables, checked once at startup.
 
-**ts-env-vars** is an npm package that provides a typesafe way to handle environment variables in Next.js projects. It utilizes the Zod library for runtime type checking and validation.
+Describe your variables with [Zod](https://zod.dev) (or Valibot, ArkType, any [Standard Schema](https://standardschema.dev) library), and get back an object whose types come from the schemas: `PORT` is a `number`, `DEBUG` a `boolean`, and a missing `DATABASE_URL` stops the app at startup with a clear message instead of failing later.
 
-## Installation
+Server and client variables are kept apart, for Next.js and other apps that run in both places. In the browser, reading a server variable throws instead of quietly giving `undefined`.
 
-`npm i ts-env-vars`
+```
+❌ Invalid environment variables:
+  DATABASE_URL: Invalid URL
+  STRIPE_SECRET: Too small: expected string to have >=32 characters
+```
 
-## Usage
+## Install
+
+```bash
+npm install ts-env-vars zod
+```
+
+Zod 3.24 or later and Zod 4 both work. So do Valibot, ArkType and other Standard Schema libraries, without Zod.
+
+## Use
+
+Create one file, for example `src/env.ts`:
 
 ```ts
 import { z } from "zod";
-import createEnv from "ts-env-vars";
+import { createEnv } from "ts-env-vars";
 
-// Define your environment variables schema
-const schema = {
-  server: {
-    // Define server-side environment variables and their types using Zod
-    PORT: z.string(),
-    API_URL: z.string().url(),
+export const env = createEnv(
+  {
+    server: {
+      DATABASE_URL: z.url(),
+      PORT: z.coerce.number().default(3000),
+      DEBUG: z.stringbool().default(false),
+    },
+    client: {
+      NEXT_PUBLIC_API_URL: z.url(),
+    },
   },
-  client: {
-    // Define client-side environment variables and their types using Zod
-    NEXT_PUBLIC_ENABLE_ANALYTICS: z.boolean(),
+  {
+    server: {
+      DATABASE_URL: process.env.DATABASE_URL,
+      PORT: process.env.PORT,
+      DEBUG: process.env.DEBUG,
+    },
+    client: {
+      NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    },
   },
-};
-
-// Provide your environment variables
-const env = {
-  server: {
-    PORT: process.env.PORT,
-    API_URL: process.env.API_URL,
-  },
-  client: {
-    NEXT_PUBLIC_ENABLE_ANALYTICS: process.env.ENABLE_ANALYTICS,
-  },
-};
-
-// Create typed environment variables
-const typedEnv = createEnv(schema, env);
-
-// Use typedEnv in your Next.js application
-console.log(typedEnv);
+  { clientPrefix: "NEXT_PUBLIC_", emptyStringAsUndefined: true },
+);
 ```
 
-## Features
+Then import `env` instead of reading `process.env`:
 
-- **Type Safety:** Ensures that your environment variables match the specified types.
-- **Runtime Validation:** Validates environment variables at runtime to prevent errors.
-- **Server & Client Support:** Supports different environment variables for server and client-side code.
-- **Easy Integration:** Simply import and use createEnv to get typed environment variables.
+```ts
+import { env } from "@/env";
+
+env.PORT; //               number
+env.DEBUG; //              boolean
+env.NEXT_PUBLIC_API_URL; // string
+```
+
+Each client variable is written out in full (`process.env.NEXT_PUBLIC_API_URL`) on purpose: Next.js and Vite only send the variables they find written that way to the browser.
+
+TypeScript asks for a value for every variable you declare, and flags values with no schema, so a typo can't slip through.
+
+## Server and client
+
+| | On the server | In the browser |
+| --- | --- | --- |
+| Server variables | checked, readable | not checked (they aren't there), reading one throws |
+| Client variables | checked, readable | checked, readable |
+
+Whether the code runs on the server is `typeof window === "undefined"`, unless you pass `isServer`.
+
+## Options
+
+The third argument is optional.
+
+| Option | Default | |
+| --- | --- | --- |
+| `clientPrefix` | none | The prefix client variables must have and server variables must not, e.g. `"NEXT_PUBLIC_"` or `"VITE_"`. A server secret declared with the public prefix is refused at startup. |
+| `emptyStringAsUndefined` | `false` | Treat `API_URL=` in a `.env` file as missing, so required variables fail and defaults apply. |
+| `skipValidation` | `false` | Return the values without checking them, e.g. while building a Docker image without the real environment. |
+| `isServer` | `typeof window === "undefined"` | Override the server/browser detection. |
+| `onValidationError` | throws `EnvValidationError` | `(issues) => never`: your own handling of invalid variables. |
+| `onInvalidAccess` | throws | `(key) => never`: what happens when browser code reads a server variable. |
+
+`EnvValidationError` has an `issues` array (`{ key, message }`) if you want to show the problems your own way.
+
+## Other schema libraries
+
+Any [Standard Schema](https://standardschema.dev) works, for example [Valibot](https://valibot.dev):
+
+```ts
+import * as v from "valibot";
+import { createEnv } from "ts-env-vars";
+
+export const env = createEnv(
+  { server: { PORT: v.pipe(v.string(), v.transform(Number)) } },
+  { server: { PORT: process.env.PORT } },
+);
+```
+
+Schemas must validate synchronously: async checks are refused.
+
+## From 1.x
+
+The call is the same, `createEnv(schema, env)`, and the default export is still there. What changes:
+
+- **The values are the validated ones.** 1.x returned the raw strings; now `z.coerce.number()` gives a number and `.default()` applies, and the types follow.
+- **Invalid variables throw an `EnvValidationError`** with every problem in its message, instead of logging them and throwing a generic error.
+- **In the browser, reading a server variable throws.**
+- **Zod is a peer dependency:** install it yourself (`npm install zod`), version 3.24 or later.
+- **The package is compiled** (ESM and CommonJS, with types), so it works outside Next.js too.
 
 ## License
 
-This project is licensed under the MIT License
+MIT
